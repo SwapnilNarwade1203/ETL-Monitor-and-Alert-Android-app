@@ -1,0 +1,26 @@
+# Gradle files
+.gradle/
+build/
+app/build/
+
+# Local config
+local.properties
+*.iml
+.idea/
+*.keystore
+!debug.keystore
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Android Studio
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ProGuard
+out/
+
+# Log Files
+*.log
