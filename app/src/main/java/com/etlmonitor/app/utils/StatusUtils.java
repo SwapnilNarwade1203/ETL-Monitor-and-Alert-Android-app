@@ -2,8 +2,9 @@ package com.etlmonitor.app.utils;
 
 import android.content.Context;
 import android.widget.TextView;
-
 import com.etlmonitor.app.R;
+import java.text.NumberFormat;
+import java.util.Locale;
 
 public class StatusUtils {
 
@@ -42,5 +43,9 @@ public class StatusUtils {
         tv.setText(status != null ? status : "UNKNOWN");
         tv.setTextColor(getStatusColor(ctx, status));
         tv.setBackgroundColor(getStatusBgColor(ctx, status));
+    }
+
+    public static String formatNumber(long number) {
+        return NumberFormat.getNumberInstance(Locale.US).format(number);
     }
 }

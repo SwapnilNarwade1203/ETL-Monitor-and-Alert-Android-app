@@ -1,26 +1,22 @@
 package com.etlmonitor.app.activities;
 
 import android.content.DialogInterface;
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.MenuItem;
-import android.view.View;
-import android.widget.TextView;
-
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentTransaction;
-
 import com.etlmonitor.app.R;
+import com.etlmonitor.app.fragments.AlertsFragment;
 import com.etlmonitor.app.fragments.DashboardFragment;
-import com.etlmonitor.app.utils.Constants;
-import com.etlmonitor.app.utils.DateUtils;
+import com.etlmonitor.app.fragments.ExecutionHistoryFragment;
+import com.etlmonitor.app.fragments.JobListFragment;
+import com.etlmonitor.app.fragments.LogsFragment;
+import com.etlmonitor.app.notifications.NotificationHelper;
 import com.etlmonitor.app.utils.PreferenceManager;
 import com.google.android.material.navigation.NavigationView;
 
@@ -28,84 +24,81 @@ public class MainActivity extends AppCompatActivity
         implements NavigationView.OnNavigationItemSelectedListener {
 
     private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
-    private Toolbar toolbar;
-    private PreferenceManager prefManager;
+    private ActionBarDrawerToggle toggle;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        prefManager = new PreferenceManager(this);
+        NotificationHelper.createNotificationChannels(this);
 
-        toolbar = findViewById(R.id.toolbar);
+        Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
-        drawerLayout   = findViewById(R.id.drawerLayout);
-        navigationView = findViewById(R.id.navigationView);
-        navigationView.setNavigationItemSelectedListener(this);
-
-        ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
+        drawerLayout = findViewById(R.id.drawerLayout);
+        toggle = new ActionBarDrawerToggle(
                 this, drawerLayout, toolbar,
-                R.string.nav_dashboard, R.string.nav_dashboard);
+                R.string.nav_open, R.string.nav_close);
         drawerLayout.addDrawerListener(toggle);
         toggle.syncState();
 
-        // Update nav header
-        View header = navigationView.getHeaderView(0);
-        TextView tvUser = header.findViewById(R.id.tvNavUsername);
-        TextView tvDate = header.findViewById(R.id.tvNavDate);
-        if (tvUser != null) tvUser.setText(prefManager.getUsername());
-        if (tvDate != null) tvDate.setText(DateUtils.today());
+        NavigationView nav = findViewById(R.id.navigationView);
+        nav.setNavigationItemSelectedListener(this);
 
-        // Load dashboard by default
         if (savedInstanceState == null) {
-            loadFragment(new DashboardFragment(), getString(R.string.nav_dashboard));
-            navigationView.setCheckedItem(R.id.nav_dashboard);
+            loadFragment(new DashboardFragment(), "Dashboard");
+            nav.setCheckedItem(R.id.nav_dashboard);
         }
     }
 
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+        drawerLayout.closeDrawers();
         int id = item.getItemId();
         if (id == R.id.nav_dashboard) {
-            loadFragment(new DashboardFragment(), getString(R.string.nav_dashboard));
+            loadFragment(new DashboardFragment(), "Dashboard");
+        } else if (id == R.id.nav_jobs) {
+            loadFragment(new JobListFragment(), "ETL Jobs");
+        } else if (id == R.id.nav_history) {
+            loadFragment(new ExecutionHistoryFragment(), "Execution History");
+        } else if (id == R.id.nav_alerts) {
+            loadFragment(new AlertsFragment(), "Alerts & Failures");
+        } else if (id == R.id.nav_logs) {
+            loadFragment(new LogsFragment(), "ETL Logs");
         } else if (id == R.id.nav_logout) {
-            confirmLogout();
-            drawerLayout.closeDrawer(GravityCompat.START);
-            return true;
+            showLogoutDialog();
         }
-        drawerLayout.closeDrawer(GravityCompat.START);
         return true;
     }
 
     private void loadFragment(Fragment fragment, String title) {
         if (getSupportActionBar() != null) getSupportActionBar().setTitle(title);
-        FragmentTransaction tx = getSupportFragmentManager().beginTransaction();
-        tx.replace(R.id.fragmentContainer, fragment);
-        tx.commit();
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.fragmentContainer, fragment)
+                .commit();
     }
 
-    private void confirmLogout() {
+    private void showLogoutDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("Logout")
-                .setMessage(getString(R.string.logout_confirm))
-                .setPositiveButton(getString(R.string.yes), (d, w) -> {
-                    prefManager.logout();
-                    Intent intent = new Intent(this, LoginActivity.class);
-                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    startActivity(intent);
+                .setMessage("Are you sure you want to logout?")
+                .setPositiveButton("Logout", (dialog, which) -> {
+                    PreferenceManager prefs = new PreferenceManager(this);
+                    prefs.setRememberMe(false);
+                    startActivity(new android.content.Intent(this, LoginActivity.class));
                     finish();
                 })
-                .setNegativeButton(getString(R.string.no), null)
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 
     @Override
     public void onBackPressed() {
-        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            drawerLayout.closeDrawer(GravityCompat.START);
+        if (drawerLayout.isDrawerOpen(
+                androidx.core.view.GravityCompat.START)) {
+            drawerLayout.closeDrawers();
         } else {
             super.onBackPressed();
         }

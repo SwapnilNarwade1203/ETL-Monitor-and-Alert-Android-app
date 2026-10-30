@@ -2,53 +2,94 @@ package com.etlmonitor.app.notifications;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
-import android.os.Build;
-
+import android.content.Intent;
 import androidx.core.app.NotificationCompat;
-
+import androidx.core.app.NotificationManagerCompat;
 import com.etlmonitor.app.R;
-import com.etlmonitor.app.utils.Constants;
+import com.etlmonitor.app.activities.MainActivity;
 
 public class NotificationHelper {
 
-    private final Context context;
-    private final NotificationManager manager;
+    public static final String CHANNEL_ETL_ALERTS  = "etl_alerts";
+    public static final String CHANNEL_ETL_INFO    = "etl_info";
+    private static final String CHANNEL_ALERT_NAME = "ETL Alerts";
+    private static final String CHANNEL_INFO_NAME  = "ETL Info";
+    private static int notifId = 1000;
 
-    public NotificationHelper(Context context) {
-        this.context = context;
-        this.manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        createChannel();
+    public static void createNotificationChannels(Context ctx) {
+        NotificationManager mgr = ctx.getSystemService(NotificationManager.class);
+        NotificationChannel alertCh = new NotificationChannel(
+                CHANNEL_ETL_ALERTS, CHANNEL_ALERT_NAME, NotificationManager.IMPORTANCE_HIGH);
+        alertCh.setDescription("Critical ETL job failures and errors");
+        mgr.createNotificationChannel(alertCh);
+
+        NotificationChannel infoCh = new NotificationChannel(
+                CHANNEL_ETL_INFO, CHANNEL_INFO_NAME, NotificationManager.IMPORTANCE_DEFAULT);
+        infoCh.setDescription("ETL job completions and status updates");
+        mgr.createNotificationChannel(infoCh);
     }
 
-    private void createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    Constants.NOTIFICATION_CHANNEL_ID,
-                    Constants.NOTIFICATION_CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("ETL pipeline alerts and failures");
-            manager.createNotificationChannel(channel);
+    public static void sendJobFailedNotification(Context ctx, String jobName, String errorMsg) {
+        Intent intent = new Intent(ctx, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ETL_ALERTS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("ETL Job Failed")
+                .setContentText(jobName + " failed: " + errorMsg)
+                .setStyle(new NotificationCompat.BigTextStyle()
+                        .bigText(jobName + " failed.\n\nError: " + errorMsg))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(pi)
+                .setAutoCancel(true);
+
+        try {
+            NotificationManagerCompat.from(ctx).notify(notifId++, builder.build());
+        } catch (SecurityException e) {
+            // POST_NOTIFICATIONS permission not granted on API 33+
         }
     }
 
-    public void notifyFailure(String jobName, String error) {
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, Constants.NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_alert)
-                .setContentTitle("ETL Job FAILED: " + jobName)
-                .setContentText(error != null ? error : "Unknown error")
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+    public static void sendJobCompletedNotification(Context ctx, String jobName, long records) {
+        Intent intent = new Intent(ctx, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ETL_INFO)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("ETL Job Completed")
+                .setContentText(jobName + " processed " + records + " records successfully.")
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(pi)
                 .setAutoCancel(true);
-        manager.notify(Constants.NOTIFICATION_ID_FAILURE, builder.build());
+
+        try {
+            NotificationManagerCompat.from(ctx).notify(notifId++, builder.build());
+        } catch (SecurityException e) {
+            // POST_NOTIFICATIONS permission not granted
+        }
     }
 
-    public void notifySuccess(String jobName, long records) {
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, Constants.NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("ETL Job Completed: " + jobName)
-                .setContentText(records + " records processed successfully")
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+    public static void sendCriticalAlertNotification(Context ctx, String message) {
+        Intent intent = new Intent(ctx, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ETL_ALERTS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("CRITICAL ETL Alert")
+                .setContentText(message)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setContentIntent(pi)
                 .setAutoCancel(true);
-        manager.notify(Constants.NOTIFICATION_ID_SUCCESS, builder.build());
+
+        try {
+            NotificationManagerCompat.from(ctx).notify(notifId++, builder.build());
+        } catch (SecurityException e) {
+            // POST_NOTIFICATIONS permission not granted
+        }
     }
 }
